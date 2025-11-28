@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Dashboard</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+
+<div class="container" style="height:auto; max-height:90vh; overflow:auto;">
+  <h2>Dashboard</h2>
+  <button onclick="logout()">Cerrar sesión</button>
+  <br><br>
+
+  <h3>Nuevo registro</h3>
+  <input id="titulo" placeholder="Título">
+  <textarea id="descripcion" placeholder="Descripción"></textarea>
+  <button onclick="guardar()">Guardar</button>
+
+  <h3>Mis registros</h3>
+  <div id="lista"></div>
+</div>
+
+<script>
+const db = supabase.createClient(
+  "https://ihkzibensgfpwwuetkfs.supabase.co",
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imloa3ppYmVuc2dmcHd3dWV0a2ZzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjQxOTE4NDAsImV4cCI6MjA3OTc2Nzg0MH0.D_jIuoT2K1FZAc1pCrye8sR9NN-XHMDGmrjnFdF6c2o"
+);
+
+// Proteger página
+db.auth.getUser().then(({ data }) => {
+  if (!data.user) location.href = "index.html";
+  cargar(data.user.id);
+});
+
+// Guardar registro
+async function guardar() {
+  const { data: { user } } = await db.auth.getUser();
+
+  const { error } = await db
+    .from("registros")
+    .insert({
+      user_id: user.id,
+      titulo: titulo.value,
+      descripcion: descripcion.value
+    });
+
+  if (error) return alert(error.message);
+
+  titulo.value = "";
+  descripcion.value = "";
+
+  cargar(user.id); // ← CORREGIDO
+}
+
+// Cargar registros
+async function cargar(user_id) {
+  const { data, error } = await db
+    .from("registros")
+    .select("*")
+    .eq("user_id", user_id)
+    .order("id", { ascending: false });
+console.log(data, error);
+
+  lista.innerHTML = data
+    .map(r => `
+      <div class="card">
+        <b>${r.titulo}</b><br>
+        ${r.descripcion}<br>
+        <small>${new Date(r.fecha).toLocaleString()}</small>
+      </div>
+    `)
+    .join("");
+}
+
+// Cerrar sesión
+async function logout() {
+  await db.auth.signOut();
+  location.href = "index.html";
+}
+</script>
+
+</body>
+</html>
